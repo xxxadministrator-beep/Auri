@@ -221,7 +221,11 @@ object CompanionPresenceManager {
             }
 
             override fun onAssociationCreated(associationInfo: AssociationInfo) {
-                Log.i(TAG, "CDM onAssociationCreated id=${associationInfo.id} mac=${associationInfo.deviceMacAddress}")
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    Log.i(TAG, "CDM onAssociationCreated id=${associationInfo.id} mac=${associationInfo.deviceMacAddress}")
+                } else {
+                    Log.i(TAG, "CDM onAssociationCreated")
+                }
                 ensureObservingAll(appCtx)
                 mainHandler.post { onAssociatedImmediate() }
             }
