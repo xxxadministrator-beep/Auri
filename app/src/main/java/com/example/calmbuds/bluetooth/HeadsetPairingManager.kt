@@ -280,7 +280,16 @@ class HeadsetPairingManager(
     private fun upsert(device: BluetoothDevice, name: String?, rssi: Int?, major: Int?) {
         val addr = safeAddress(device) ?: return
         val old = found[addr]
-        val fullClass = runCatching { device.bluetoothClass?.deviceClass }.getOrNull() ?: old?.deviceClass
+        val fullClass = try {
+            device.bluetoothClass?.deviceClass
+        } catch (_: SecurityException) {
+            null
+        } ?: old?.deviceClass
+        val currentBondState = try {
+            device.bondState
+        } catch (_: SecurityException) {
+            BluetoothDevice.BOND_NONE
+        }
         found[addr] = DiscoveredHeadset(
             address = addr,
             name = name ?: old?.name,
@@ -288,7 +297,7 @@ class HeadsetPairingManager(
             majorClass = major ?: old?.majorClass,
             isAudioDevice = BluetoothAudioClassifier.isAudioHeadsetImmediate(device) ||
                 (major ?: old?.majorClass) == BluetoothClass.Device.Major.AUDIO_VIDEO,
-            bondState = runCatching { device.bondState }.getOrDefault(BluetoothDevice.BOND_NONE),
+            bondState = currentBondState,
             typeLabel = typeLabel(device),
             deviceClass = fullClass
         )
