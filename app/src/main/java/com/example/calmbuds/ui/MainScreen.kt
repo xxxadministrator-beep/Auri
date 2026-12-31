@@ -41,6 +41,7 @@ import com.example.calmbuds.model.PairingUiState
 import com.example.calmbuds.model.SpatialAudioMode
 import com.example.calmbuds.model.StatsPeriod
 import com.example.calmbuds.model.StatsSnapshot
+import com.example.calmbuds.service.AppUpdateUiState
 import com.example.calmbuds.service.WearReminderState
 import com.example.calmbuds.ui.components.BlueprintBackground
 import com.example.calmbuds.ui.components.FloatingBottomNavBar
@@ -60,12 +61,17 @@ fun CalmBudsApp(
     headset: HeadsetInfo,
     weather: WeatherUiState,
     ancState: AncUiState,
+    updateState: AppUpdateUiState,
     safeVolumeState: SafeVolumeGuardState,
     wearReminderState: WearReminderState,
     liveDb: Float,
     isAudioPlaying: Boolean,
     onRefreshWeather: () -> Unit,
     onSelectAncMode: (AncMode) -> Unit,
+    onCheckUpdate: () -> Unit,
+    onStartUpdateDownload: () -> Unit,
+    onCancelUpdateDownload: () -> Unit,
+    onInstallUpdate: () -> Unit,
     pairing: PairingUiState,
     statsSnapshot: StatsSnapshot,
     devicesSnapshot: StatsSnapshot,
@@ -163,6 +169,7 @@ fun CalmBudsApp(
     var showHearingTest by remember { mutableStateOf(false) }
     var showSpatialAudio by remember { mutableStateOf(false) }
     var showConnectPopup by remember { mutableStateOf(false) }
+    var showUpdateSheet by remember { mutableStateOf(false) }
     var newReminderMode by remember { mutableStateOf<String?>(null) } // "schedule" | "alarm" | null
     val initialConnectTrigger = remember { connectPopupTrigger }
 
@@ -205,6 +212,7 @@ fun CalmBudsApp(
                                     headset = headset,
                                     weather = weather,
                                     ancState = ancState,
+                                    updateState = updateState,
                                     safeVolumeState = safeVolumeState,
                                     wearReminderState = wearReminderState,
                                     hasOverlayPermission = hasOverlayPermission,
@@ -214,6 +222,7 @@ fun CalmBudsApp(
                                     isAudioPlaying = isAudioPlaying,
                                     onRefreshWeather = onRefreshWeather,
                                     onSelectAncMode = onSelectAncMode,
+                                    onOpenUpdateSheet = { showUpdateSheet = true },
                                     onOpenSettings = { showSettings = true },
                                     onRequestBluetoothPermission = onRequestBluetoothPermission,
                                     onRequestOverlayPermission = onRequestOverlayPermission,
@@ -294,7 +303,9 @@ fun CalmBudsApp(
                     DeviceDetailSheet(
                         stat = stat,
                         headset = headset,
+                        ancState = ancState,
                         sessions = sessions,
+                        onSelectAncMode = onSelectAncMode,
                         onManageClick = {
                             detailDeviceId = null
                             manageDeviceId = stat.device.id
@@ -333,10 +344,19 @@ fun CalmBudsApp(
                     StatsSettingsSheet(
                         stats = statsSnapshot,
                         themeMode = themeMode,
+                        updateState = updateState,
                         hasOverlayPermission = hasOverlayPermission,
                         isIgnoringBatteryOpt = isIgnoringBatteryOpt,
                         companionState = companionState,
                         onSelectThemeMode = onSelectThemeMode,
+                        onCheckUpdate = {
+                            onCheckUpdate()
+                            showUpdateSheet = true
+                        },
+                        onOpenUpdateSheet = {
+                            showSettings = false
+                            showUpdateSheet = true
+                        },
                         onRequestOverlayPermission = onRequestOverlayPermission,
                         onRequestIgnoreBatteryOpt = onRequestIgnoreBatteryOpt,
                         onAssociateCompanion = onAssociateCompanion,
@@ -424,6 +444,17 @@ fun CalmBudsApp(
                         onRequestCalendarPermission = onRequestCalendarPermission,
                         onSave = onCreateTaskReminder,
                         onDismiss = { newReminderMode = null }
+                    )
+                }
+
+                if (showUpdateSheet) {
+                    AppUpdateSheet(
+                        state = updateState,
+                        onCheckUpdate = onCheckUpdate,
+                        onStartDownload = onStartUpdateDownload,
+                        onCancelDownload = onCancelUpdateDownload,
+                        onInstallNow = onInstallUpdate,
+                        onDismiss = { showUpdateSheet = false }
                     )
                 }
 

@@ -69,6 +69,8 @@ import com.example.calmbuds.model.EqUiState
 import com.example.calmbuds.model.HeadsetInfo
 import com.example.calmbuds.model.StatsSnapshot
 import com.example.calmbuds.model.guessDeviceIconType
+import com.example.calmbuds.service.AppUpdateUiState
+import com.example.calmbuds.service.UpdateStatus
 import com.example.calmbuds.service.WearDurationReminder
 import com.example.calmbuds.service.WearReminderState
 import com.example.calmbuds.ui.components.AppleEqualizerCard
@@ -102,6 +104,7 @@ fun TodayTab(
     headset: HeadsetInfo,
     weather: WeatherUiState,
     ancState: AncUiState,
+    updateState: AppUpdateUiState,
     safeVolumeState: SafeVolumeGuardState,
     wearReminderState: WearReminderState,
     hasOverlayPermission: Boolean,
@@ -111,6 +114,7 @@ fun TodayTab(
     isAudioPlaying: Boolean,
     onRefreshWeather: () -> Unit,
     onSelectAncMode: (AncMode) -> Unit,
+    onOpenUpdateSheet: () -> Unit,
     onOpenSettings: () -> Unit,
     onRequestBluetoothPermission: () -> Unit,
     onRequestOverlayPermission: () -> Unit,
@@ -167,6 +171,47 @@ fun TodayTab(
                 )
                 GlassCircleButton(onClick = onOpenSettings, size = 40.dp) {
                     SettingsGearIcon(tint = CalmColors.palette.circleBtnIcon, size = 19.dp)
+                }
+            }
+        }
+
+        // Sleek in-app update banner when a newer version is available or downloaded
+        if (updateState.status == UpdateStatus.AVAILABLE ||
+            updateState.status == UpdateStatus.DOWNLOADING ||
+            updateState.status == UpdateStatus.READY_TO_INSTALL
+        ) {
+            item {
+                val bannerText = when (updateState.status) {
+                    UpdateStatus.DOWNLOADING -> "正在下载新版本 v${updateState.latestVersion} · ${(updateState.progress * 100).toInt()}%"
+                    UpdateStatus.READY_TO_INSTALL -> "新版本 v${updateState.latestVersion} 已下载 · 点此覆盖安装"
+                    else -> "发现新版本 v${updateState.latestVersion} · 点此软件内更新"
+                }
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    onClick = onOpenUpdateSheet
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = bannerText,
+                            color = CalmColors.AccentBlue,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = "更新 ›",
+                            color = CalmColors.AccentBlue,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
         }
@@ -397,20 +442,41 @@ fun TodayTab(
                             // Hardware ANC / Transparency / Off switch — ONLY shown for ANC-capable headsets
                             if (ancState.isSupported) {
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text(
-                                        text = "降噪模式",
-                                        color = CalmColors.TextPrimary,
-                                        fontSize = 13.5.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "降噪与通透",
+                                            color = CalmColors.TextPrimary,
+                                            fontSize = 13.5.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Text(
+                                            text = if (ancState.isSwitching) "切换中…" else ancState.protocolName,
+                                            color = if (ancState.isSwitching) CalmColors.AccentBlue else CalmColors.TextMuted,
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                    }
                                     val ancModes = AncMode.entries
                                     GlassSlidingSegmentedControl(
                                         items = ancModes.map { it.label },
                                         selectedIndex = ancModes.indexOf(ancState.currentMode).coerceAtLeast(0),
-                                        onSelectIndex = { idx -> ancModes.getOrNull(idx)?.let(onSelectAncMode) },
+                                        onSelectIndex = { idx ->
+                                            ancModes.getOrNull(idx)?.let(onSelectAncMode)
+                                        },
                                         height = 38.dp,
                                         fontSize = 12.5.sp
                                     )
+                                    if (ancState.statusNote.isNotBlank()) {
+                                        Text(
+                                            text = ancState.statusNote,
+                                            color = CalmColors.TextMuted,
+                                            fontSize = 11.sp
+                                        )
+                                    }
                                 }
                             }
                         } else {

@@ -22,8 +22,8 @@ android {
         applicationId = "com.example.calmbuds"
         minSdk = 28 // Android 9+ required for DynamicsProcessing API
         targetSdk = 37
-        versionCode = 22
-        versionName = "2.2.5"
+        versionCode = 23
+        versionName = "2.2.6"
     }
 
     signingConfigs {

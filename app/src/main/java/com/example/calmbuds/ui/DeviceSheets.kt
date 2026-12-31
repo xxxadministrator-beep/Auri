@@ -50,6 +50,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.calmbuds.bluetooth.CompanionPresenceState
 import com.example.calmbuds.bluetooth.OemAutoStartHelper
+import com.example.calmbuds.model.AncMode
+import com.example.calmbuds.model.AncUiState
 import com.example.calmbuds.model.DeviceIconType
 import com.example.calmbuds.model.DeviceSortMode
 import com.example.calmbuds.model.DeviceUsageStat
@@ -60,8 +62,10 @@ import com.example.calmbuds.model.StatsSnapshot
 import com.example.calmbuds.model.TrackedDevice
 import com.example.calmbuds.model.formatDurationCompact
 import com.example.calmbuds.model.formatSharePercent
+import com.example.calmbuds.service.AppUpdateUiState
 import com.example.calmbuds.service.PopupWallpaperMediaType
 import com.example.calmbuds.service.PopupWallpaperStore
+import com.example.calmbuds.service.UpdateStatus
 import com.example.calmbuds.ui.components.Device3DTurntable
 import com.example.calmbuds.ui.components.DeviceArtwork
 import com.example.calmbuds.ui.components.DurationHeadline
@@ -82,7 +86,9 @@ import kotlin.math.roundToInt
 fun DeviceDetailSheet(
     stat: DeviceUsageStat,
     headset: HeadsetInfo,
+    ancState: AncUiState,
     sessions: List<ListeningSession>,
+    onSelectAncMode: (AncMode) -> Unit,
     onManageClick: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -164,6 +170,41 @@ fun DeviceDetailSheet(
                             color = CalmColors.TextPrimary,
                             fontSize = 20.sp,
                             fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+
+            if (isConnected && ancState.isSupported) {
+                GlassCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "降噪与通透",
+                                color = CalmColors.TextPrimary,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = if (ancState.isSwitching) "切换中…" else ancState.protocolName,
+                                color = if (ancState.isSwitching) CalmColors.AccentBlue else CalmColors.TextMuted,
+                                fontSize = 10.5.sp
+                            )
+                        }
+                        val ancModes = AncMode.entries
+                        GlassSlidingSegmentedControl(
+                            items = ancModes.map { it.label },
+                            selectedIndex = ancModes.indexOf(ancState.currentMode).coerceAtLeast(0),
+                            onSelectIndex = { idx -> ancModes.getOrNull(idx)?.let(onSelectAncMode) },
+                            height = 38.dp,
+                            fontSize = 12.5.sp
                         )
                     }
                 }
@@ -715,10 +756,13 @@ fun SortAndMergeSheet(
 fun StatsSettingsSheet(
     stats: StatsSnapshot,
     themeMode: AppThemeMode,
+    updateState: AppUpdateUiState,
     hasOverlayPermission: Boolean,
     isIgnoringBatteryOpt: Boolean,
     companionState: CompanionPresenceState,
     onSelectThemeMode: (AppThemeMode) -> Unit,
+    onCheckUpdate: () -> Unit,
+    onOpenUpdateSheet: () -> Unit,
     onRequestOverlayPermission: () -> Unit,
     onRequestIgnoreBatteryOpt: () -> Unit,
     onAssociateCompanion: () -> Unit,
@@ -951,6 +995,51 @@ fun StatsSettingsSheet(
                         )
                     )
                 }
+            }
+
+            HorizontalDivider(color = CalmColors.Divider)
+
+            // Software version & in-app update section
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                    Text(
+                        text = "软件版本与在线更新（v${updateState.currentVersionName}）",
+                        color = CalmColors.TextPrimary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = updateState.message.ifBlank { "支持在软件内直接下载并覆盖更新" },
+                        color = when (updateState.status) {
+                            UpdateStatus.AVAILABLE, UpdateStatus.READY_TO_INSTALL -> CalmColors.AccentBlue
+                            UpdateStatus.UP_TO_DATE -> CalmColors.SafeGreen
+                            UpdateStatus.ERROR -> CalmColors.DangerRed
+                            else -> CalmColors.TextMuted
+                        },
+                        fontSize = 11.5.sp
+                    )
+                }
+                val isActionable = updateState.status == UpdateStatus.AVAILABLE ||
+                    updateState.status == UpdateStatus.DOWNLOADING ||
+                    updateState.status == UpdateStatus.READY_TO_INSTALL
+                GlassButton(
+                    text = when (updateState.status) {
+                        UpdateStatus.CHECKING -> "检查中…"
+                        UpdateStatus.DOWNLOADING -> "下载 ${(updateState.progress * 100).toInt()}%"
+                        UpdateStatus.READY_TO_INSTALL -> "立即安装"
+                        UpdateStatus.AVAILABLE -> "立即更新"
+                        else -> "检查更新"
+                    },
+                    onClick = {
+                        if (isActionable) onOpenUpdateSheet() else onCheckUpdate()
+                    },
+                    tone = if (isActionable) GlassButtonTone.ACCENT else GlassButtonTone.NEUTRAL,
+                    compact = true
+                )
             }
 
             HorizontalDivider(color = CalmColors.Divider)

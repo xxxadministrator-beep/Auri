@@ -300,6 +300,15 @@ class BluetoothHeadsetMonitor(context: Context) {
                         }
                     }
                 }
+                BluetoothDevice.ACTION_UUID -> {
+                    val dev = intent.parcelableDevice(BluetoothDevice.EXTRA_DEVICE)
+                    val currentAddr = _headsetInfo.value.deviceAddress
+                    if (dev != null && currentAddr != null &&
+                        safeAddress(dev)?.equals(currentAddr, ignoreCase = true) == true
+                    ) {
+                        onPrimaryDeviceChanged?.invoke(dev)
+                    }
+                }
             }
         }
     }
@@ -713,6 +722,7 @@ class BluetoothHeadsetMonitor(context: Context) {
             addAction(ACTION_HEADSET_ACTIVE_DEVICE_CHANGED)
             addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
             addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
+            addAction(BluetoothDevice.ACTION_UUID)
             addAction(ACTION_BATTERY_LEVEL_CHANGED)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 addAction(ACTION_LE_AUDIO_CONNECTION_STATE_CHANGED)

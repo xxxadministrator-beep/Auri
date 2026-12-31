@@ -11,6 +11,7 @@ import com.example.calmbuds.audio.SpatialAudioController
 import com.example.calmbuds.bluetooth.HeadsetPairingManager
 import com.example.calmbuds.data.CalendarScheduleRepository
 import com.example.calmbuds.data.HeadsetUsageTracker
+import com.example.calmbuds.service.AppUpdateManager
 
 /**
  * Retains active audio tools, Bluetooth pairing manager, and calendar repository across
@@ -28,6 +29,7 @@ class AuriSessionViewModel(application: Application) : AndroidViewModel(applicat
     val hearingTestEngine = HearingTestEngine(appCtx)
     val spatialAudioController = SpatialAudioController(appCtx)
     val calendarRepo: CalendarScheduleRepository = CalendarScheduleRepository.getInstance(appCtx)
+    val appUpdateManager = AppUpdateManager(appCtx)
 
     val pairingManager: HeadsetPairingManager = HeadsetPairingManager(appCtx) {
         usageTracker.refreshHeadset()
@@ -48,6 +50,7 @@ class AuriSessionViewModel(application: Application) : AndroidViewModel(applicat
         hearingTestEngine.release()
         spatialAudioController.release()
         pairingManager.release()
+        appUpdateManager.release()
         super.onCleared()
     }
 }

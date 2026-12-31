@@ -66,6 +66,7 @@ class MainActivity : ComponentActivity() {
     private val hearingTestEngine get() = sessionVm.hearingTestEngine
     private val spatialAudioController get() = sessionVm.spatialAudioController
     private val calendarRepo get() = sessionVm.calendarRepo
+    private val appUpdateManager get() = sessionVm.appUpdateManager
 
     private val bluetoothPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -228,6 +229,7 @@ class MainActivity : ComponentActivity() {
         weatherRepository = WeatherRepository.getInstance(applicationContext)
         weatherRepository.refreshIfStale()
         calendarRepo.refresh()
+        appUpdateManager.checkForUpdates(silent = true)
         hasOverlayPermissionState.value = Settings.canDrawOverlays(this)
         isIgnoringBatteryOptState.value = checkIgnoringBatteryOptimizations()
         canUseFullScreenIntentState.value = checkCanUseFullScreenIntent()
@@ -249,6 +251,7 @@ class MainActivity : ComponentActivity() {
 
             val headset by usageTracker.headsetInfo.collectAsState()
             val ancState by usageTracker.ancState.collectAsState()
+            val updateState by appUpdateManager.uiState.collectAsState()
             val weatherState by weatherRepository.state.collectAsState()
             val safeVolumeState by usageTracker.safeVolumeState.collectAsState()
             val wearReminderState by usageTracker.wearReminderState.collectAsState()
@@ -274,6 +277,7 @@ class MainActivity : ComponentActivity() {
                 headset = headset,
                 weather = weatherState,
                 ancState = ancState,
+                updateState = updateState,
                 safeVolumeState = safeVolumeState,
                 wearReminderState = wearReminderState,
                 liveDb = liveDb,
@@ -286,6 +290,10 @@ class MainActivity : ComponentActivity() {
                     }
                 },
                 onSelectAncMode = { mode -> usageTracker.ancController.setAncMode(mode) },
+                onCheckUpdate = { appUpdateManager.checkForUpdates(silent = false) },
+                onStartUpdateDownload = { appUpdateManager.startDownload(this) },
+                onCancelUpdateDownload = { appUpdateManager.cancelDownload() },
+                onInstallUpdate = { appUpdateManager.installDownloadedApk(this) },
                 pairing = pairing,
                 statsSnapshot = statsSnapshot,
                 devicesSnapshot = devicesSnapshot,
