@@ -25,6 +25,7 @@ import com.example.calmbuds.data.HeadsetUsageTracker
 @RequiresApi(Build.VERSION_CODES.S)
 class CalmCompanionDeviceService : CompanionDeviceService() {
 
+    @RequiresApi(36)
     override fun onDevicePresenceEvent(event: DevicePresenceEvent) {
         super.onDevicePresenceEvent(event)
         Log.i(TAG, "onDevicePresenceEvent: event=${event.event} assocId=${event.associationId}")
