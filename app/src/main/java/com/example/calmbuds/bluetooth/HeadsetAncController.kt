@@ -56,6 +56,10 @@ class HeadsetAncController(context: Context) {
         SOUNDCORE(
             "Soundcore ANC 协议",
             UUID.fromString("011cf5da-0000-1000-8000-00805f9b34fb")
+        ),
+        HUAWEI_FREEbuds(
+            "华为 FreeBuds 已知协议（SPP）",
+            UUID.fromString("00001101-0000-1000-8000-00805f9b34fb")
         )
     }
 
@@ -84,7 +88,16 @@ class HeadsetAncController(context: Context) {
         if (detected == null) {
             _uiState.value = AncUiState(isSupported = false)
         } else {
-            val prevMode = _uiState.value.currentMode
+            if (detected == AncProtocol.HUAWEI_FREEbuds) {
+                HuaweiFreeBudsSpp.onAncChanged = { mode ->
+                    _uiState.update { it.copy(currentMode = mode) }
+                }
+            }
+            val prevMode = if (detected == AncProtocol.HUAWEI_FREEbuds) {
+                HuaweiFreeBudsSpp.state.value.ancMode ?: _uiState.value.currentMode
+            } else {
+                _uiState.value.currentMode
+            }
             _uiState.value = AncUiState(
                 isSupported = true,
                 protocolName = detected.displayName,
@@ -128,11 +141,16 @@ class HeadsetAncController(context: Context) {
     }
 
     @SuppressLint("MissingPermission")
-    private fun sendProtocolCommand(
+    private suspend fun sendProtocolCommand(
         device: BluetoothDevice,
         protocol: AncProtocol,
         mode: AncMode
     ): Boolean {
+        if (protocol == AncProtocol.HUAWEI_FREEbuds) {
+            // Reuse the persistent SPP session; write is confirmed by 2B/2A read-back.
+            // Opening a second RFCOMM socket here would fight the battery session.
+            return HuaweiFreeBudsSpp.setAncMode(mode)
+        }
         var socket: BluetoothSocket? = null
         return try {
             socket = device.createInsecureRfcommSocketToServiceRecord(protocol.uuid)
@@ -181,6 +199,7 @@ class HeadsetAncController(context: Context) {
                     out.write(frame)
                     out.flush()
                 }
+                AncProtocol.HUAWEI_FREEbuds -> Unit // handled above
                 AncProtocol.SOUNDCORE -> {
                     // Soundcore ANC mode command (0x00=ANC, 0x01=Transparency, 0x02=Normal/Off)
                     val modeByte: Byte = when (mode) {
@@ -219,6 +238,7 @@ class HeadsetAncController(context: Context) {
             lowerName.contains("airpods pro") || lowerName.contains("airpods max") -> AncProtocol.APPLE_AAP
             lowerName.contains("wh-1000xm") || lowerName.contains("wf-1000xm") || lowerName.contains("linkbuds s") -> AncProtocol.SONY_MDR
             lowerName.contains("galaxy buds pro") || lowerName.contains("galaxy buds2") || lowerName.contains("galaxy buds3") -> AncProtocol.SAMSUNG_BUDS
+            HuaweiFreeBudsSpp.isHuaweiBuds(lowerName) -> AncProtocol.HUAWEI_FREEbuds
             lowerName.contains("soundcore") && (lowerName.contains("liberty") || lowerName.contains("space") || lowerName.contains("q30") || lowerName.contains("q35") || lowerName.contains("q45")) -> AncProtocol.SOUNDCORE
             else -> null
         }

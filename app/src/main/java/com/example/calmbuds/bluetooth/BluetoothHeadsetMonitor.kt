@@ -531,6 +531,7 @@ class BluetoothHeadsetMonitor(context: Context) {
         val activeRouteLabel = findActiveBluetoothOutputRoute()
 
         if (primaryDevice == null) {
+            HuaweiFreeBudsSpp.stop()
             closeGatt()
             stopBleBatteryAdvBurst()
             lastDevice = null
@@ -565,6 +566,31 @@ class BluetoothHeadsetMonitor(context: Context) {
         lastDevice = primaryDevice
         onPrimaryDeviceChanged?.invoke(primaryDevice)
 
+        // 华为 FreeBuds 走已知 SPP 协议读精确 L/R/盒电量、佩戴与固件
+        if (HuaweiFreeBudsSpp.isHuaweiBuds(name)) {
+            HuaweiFreeBudsSpp.onBattery = { st ->
+                updateSplitBattery(
+                    left = st.left,
+                    right = st.right,
+                    caseBat = st.caseBat,
+                    source = BatterySource.HUAWEI_SPP,
+                    leftCharging = st.leftCharging,
+                    rightCharging = st.rightCharging,
+                    caseCharging = st.caseCharging
+                )
+                _headsetInfo.update { cur ->
+                    cur.copy(
+                        firmwareVersion = st.firmware ?: cur.firmwareVersion,
+                        leftInEar = st.leftInEar ?: cur.leftInEar,
+                        rightInEar = st.rightInEar ?: cur.rightInEar
+                    )
+                }
+            }
+            HuaweiFreeBudsSpp.start(appContext, primaryDevice)
+        } else {
+            HuaweiFreeBudsSpp.stop()
+        }
+
         // Start with existing battery if still on same device, otherwise probe fresh
         val prev = _headsetInfo.value
         var battery = if (sameDevice) prev.batteryPercent else null
@@ -576,7 +602,7 @@ class BluetoothHeadsetMonitor(context: Context) {
 
         // Layer 2: safe Android metadata reflection (keys 10=L, 11=R, 12=Case)
         val (metaL, metaR, metaC) = readSplitBatteryViaMetadata(primaryDevice)
-        if (metaL != null || metaR != null) {
+        if ((metaL != null || metaR != null) && source != BatterySource.HUAWEI_SPP) {
             leftBat = metaL
             rightBat = metaR
             caseBat = metaC ?: caseBat
@@ -614,6 +640,9 @@ class BluetoothHeadsetMonitor(context: Context) {
             caseBatteryPercent = caseBat,
             isSplitBatteryIndependent = splitIndep,
             batterySource = source,
+            firmwareVersion = if (sameDevice) prev.firmwareVersion else null,
+            leftInEar = if (sameDevice) prev.leftInEar else null,
+            rightInEar = if (sameDevice) prev.rightInEar else null,
             lastUpdatedMillis = System.currentTimeMillis(),
             statusNote = statusNote
         )
@@ -628,6 +657,7 @@ class BluetoothHeadsetMonitor(context: Context) {
 
     fun stop() {
         started = false
+        HuaweiFreeBudsSpp.stop()
         closeGatt()
         stopBleBatteryAdvBurst()
         closeProfileProxies()
@@ -961,7 +991,7 @@ class BluetoothHeadsetMonitor(context: Context) {
                     return@update current
                 }
                 val keepSplit = current.isSplitBatteryIndependent &&
-                    (current.batterySource == BatterySource.GATT || current.leftBatteryPercent != null)
+                    (current.batterySource == BatterySource.GATT || current.batterySource == BatterySource.HUAWEI_SPP || current.leftBatteryPercent != null)
                 current.copy(
                     batteryPercent = level.coerceIn(0, 100),
                     batterySource = if (keepSplit) current.batterySource else source,

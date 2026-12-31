@@ -7,6 +7,7 @@ enum class BatterySource(val label: String) {
     GATT("GATT 0x180F"),
     BLE_ADV("BLE 广播独立解析"),
     HFP_VENDOR("HFP 厂商协议"),
+    HUAWEI_SPP("华为已知协议 SPP"),
     SYSTEM_BROADCAST("系统广播"),
     REFLECTION("系统接口"),
     UNAVAILABLE("未上报")
@@ -49,6 +50,9 @@ data class HeadsetInfo(
     val caseCharging: Boolean? = null,
     val isSplitBatteryIndependent: Boolean = false,
     val batterySource: BatterySource = BatterySource.UNAVAILABLE,
+    val firmwareVersion: String? = null,
+    val leftInEar: Boolean? = null,
+    val rightInEar: Boolean? = null,
     val lastUpdatedMillis: Long = 0L,
     val statusNote: String = "未检测"
 ) {

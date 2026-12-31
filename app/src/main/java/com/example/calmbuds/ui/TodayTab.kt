@@ -375,6 +375,25 @@ fun TodayTab(
 
                             SplitBatteryRow(headset = headset)
 
+                            // 华为已知协议读到的固件版本与佩戴状态（有数据才显示）
+                            val huaweiInfo = listOfNotNull(
+                                headset.firmwareVersion?.let { "固件 $it" },
+                                when {
+                                    headset.leftInEar == true && headset.rightInEar == true -> "双耳佩戴中"
+                                    headset.leftInEar == true -> "左耳佩戴中"
+                                    headset.rightInEar == true -> "右耳佩戴中"
+                                    headset.leftInEar == false && headset.rightInEar == false -> "未佩戴"
+                                    else -> null
+                                }
+                            ).joinToString(" · ")
+                            if (huaweiInfo.isNotEmpty()) {
+                                Text(
+                                    text = huaweiInfo,
+                                    color = CalmColors.TextSecondary,
+                                    fontSize = 12.sp
+                                )
+                            }
+
                             // Hardware ANC / Transparency / Off switch — ONLY shown for ANC-capable headsets
                             if (ancState.isSupported) {
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
