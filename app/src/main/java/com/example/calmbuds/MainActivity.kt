@@ -38,6 +38,7 @@ import com.example.calmbuds.data.WeatherRepository
 import com.example.calmbuds.service.DeviceOrbMediaStore
 import com.example.calmbuds.service.HeadsetPopupListenerService
 import com.example.calmbuds.service.PopupWallpaperStore
+import com.example.calmbuds.service.SystemClockAlarmBridge
 import com.example.calmbuds.service.TaskReminderScheduler
 import com.example.calmbuds.ui.CalmBudsApp
 import com.example.calmbuds.ui.components.DeviceOrbStyle
@@ -314,8 +315,10 @@ class MainActivity : ComponentActivity() {
                     val modeLabel = if (req.isAlarm) "闹铃" else "提醒"
                     val msg = when {
                         !result.saved -> "创建失败，请检查标题"
+                        result.syncedToSystemClock ->
+                            "已写入手机系统闹钟，关闭或退出软件也会准点响铃"
                         result.syncedCalendarEventId != null ->
-                            "已设置${modeLabel}，并同步至系统日历「${result.syncedCalendarName ?: "日历"}」"
+                            "已同步写入系统日历「${result.syncedCalendarName ?: "日历"}」，退出软件也能准点收到通知"
                         req.syncToCalendar && !result.syncError.isNullOrBlank() ->
                             "已设置本地${modeLabel}（日历同步失败：${result.syncError}）"
                         else -> if (req.isAlarm) "已保存${req.repeatMode.label}闹钟" else "已保存日程提醒"
@@ -340,6 +343,11 @@ class MainActivity : ComponentActivity() {
                     }
                 },
                 onOpenAlarmBackgroundSetup = ::openAlarmBackgroundSetup,
+                onOpenSystemAlarms = {
+                    if (!SystemClockAlarmBridge.openSystemAlarms(this)) {
+                        Toast.makeText(this, "未找到手机系统闹钟应用", Toast.LENGTH_SHORT).show()
+                    }
+                },
                 onOpenSystemCalendarEvent = { eventId ->
                     val uri = android.content.ContentUris.withAppendedId(
                         android.provider.CalendarContract.Events.CONTENT_URI,
@@ -355,8 +363,13 @@ class MainActivity : ComponentActivity() {
                 onDeleteTaskReminder = { id -> calendarRepo.deleteTaskReminder(id) },
                 onRemindSystemEvent = { ev ->
                     requestNotificationPermissionIfNeeded()
-                    calendarRepo.remindForSystemEvent(ev, 10)
-                    Toast.makeText(this, "已为「${ev.title}」开启提前 10 分钟提醒", Toast.LENGTH_SHORT).show()
+                    val created = calendarRepo.remindForSystemEvent(ev, 10)
+                    val msg = if (created != null) {
+                        "已为「${ev.title}」开启提前 10 分钟提醒（并同步至系统日历）"
+                    } else {
+                        "该日程已开始或已过期，无需再设提前提醒"
+                    }
+                    Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
                 },
                 onPickCustomOrbMedia = {
                     runCatching { customOrbMediaPickerLauncher.launch(arrayOf("video/*", "image/*")) }

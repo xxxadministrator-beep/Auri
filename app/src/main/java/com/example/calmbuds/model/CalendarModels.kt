@@ -62,14 +62,16 @@ data class UserTaskReminder(
     val snoozeIntervalMin: Int = 5,
     val snoozeMaxCount: Int = 3,
     val snoozeUsedCount: Int = 0,
-    val isEnabled: Boolean = true
+    val isEnabled: Boolean = true,
+    val syncedToSystemClock: Boolean = false
 )
 
 data class AddReminderResult(
     val saved: Boolean,
     val syncedCalendarEventId: Long? = null,
     val syncedCalendarName: String? = null,
-    val syncError: String? = null
+    val syncError: String? = null,
+    val syncedToSystemClock: Boolean = false
 )
 
 data class CalendarScheduleUiState(

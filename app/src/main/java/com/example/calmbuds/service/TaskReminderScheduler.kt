@@ -25,7 +25,7 @@ object TaskReminderScheduler {
 
     fun schedule(context: Context, reminder: UserTaskReminder) {
         val appCtx = context.applicationContext
-        if (reminder.isCompleted || !reminder.isEnabled) {
+        if (reminder.isCompleted || !reminder.isEnabled || reminder.syncedToSystemClock) {
             cancel(appCtx, reminder.id)
             return
         }

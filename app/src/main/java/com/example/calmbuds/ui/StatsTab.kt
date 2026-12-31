@@ -95,6 +95,7 @@ fun StatsTab(
     onOpenNewReminder: () -> Unit,
     onOpenNewAlarm: () -> Unit,
     onOpenAlarmBackgroundSetup: () -> Unit,
+    onOpenSystemAlarms: () -> Unit,
     onOpenSystemCalendarEvent: (Long) -> Unit,
     onToggleTaskCompleted: (Long, Boolean) -> Unit,
     onToggleReminderEnabled: (Long, Boolean) -> Unit,
@@ -149,6 +150,7 @@ fun StatsTab(
                 onOpenNewReminder = onOpenNewReminder,
                 onOpenNewAlarm = onOpenNewAlarm,
                 onOpenAlarmBackgroundSetup = onOpenAlarmBackgroundSetup,
+                onOpenSystemAlarms = onOpenSystemAlarms,
                 onOpenSystemCalendarEvent = onOpenSystemCalendarEvent,
                 onToggleTaskCompleted = onToggleTaskCompleted,
                 onToggleReminderEnabled = onToggleReminderEnabled,
@@ -1078,6 +1080,7 @@ private fun CalendarScheduleCard(
     onOpenNewReminder: () -> Unit,
     onOpenNewAlarm: () -> Unit,
     onOpenAlarmBackgroundSetup: () -> Unit,
+    onOpenSystemAlarms: () -> Unit,
     onOpenSystemCalendarEvent: (Long) -> Unit,
     onToggleTaskCompleted: (Long, Boolean) -> Unit,
     onToggleReminderEnabled: (Long, Boolean) -> Unit,
@@ -1167,7 +1170,7 @@ private fun CalendarScheduleCard(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = "后台闹铃尚未放行，关闭屏幕或退出软件后可能被系统拦截。",
+                        text = "开启电池无限制后，软件内秒抢闹钟与后台弹窗更稳定。",
                         color = CalmColors.TextPrimary,
                         fontSize = 11.5.sp,
                         lineHeight = 15.sp,
@@ -1295,6 +1298,7 @@ private fun CalendarScheduleCard(
                             ),
                             onToggle = { onToggleTaskCompleted(rem.id, !rem.isCompleted) },
                             onToggleEnabled = { next -> onToggleReminderEnabled(rem.id, next) },
+                            onOpenSystemAlarms = if (rem.syncedToSystemClock) onOpenSystemAlarms else null,
                             onOpenCalendar = rem.syncedCalendarEventId?.let { eid ->
                                 { onOpenSystemCalendarEvent(eid) }
                             },
@@ -1336,6 +1340,7 @@ private fun TaskReminderRow(
     timeLabel: String,
     onToggle: () -> Unit,
     onToggleEnabled: (Boolean) -> Unit,
+    onOpenSystemAlarms: (() -> Unit)?,
     onOpenCalendar: (() -> Unit)?,
     onDelete: () -> Unit
 ) {
@@ -1405,6 +1410,18 @@ private fun TaskReminderRow(
                             .clip(RoundedCornerShape(6.dp))
                             .background(CalmColors.WarnAmber.copy(alpha = 0.16f))
                             .padding(horizontal = 5.dp, vertical = 1.dp)
+                    )
+                }
+                if (onOpenSystemAlarms != null) {
+                    Text(
+                        text = "系统闹钟·查看",
+                        color = CalmColors.SafeGreen,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable(onClick = onOpenSystemAlarms)
+                            .padding(horizontal = 3.dp, vertical = 1.dp)
                     )
                 }
                 if (onOpenCalendar != null) {

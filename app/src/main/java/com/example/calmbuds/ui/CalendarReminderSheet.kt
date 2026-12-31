@@ -403,10 +403,18 @@ fun CalendarReminderSheet(
                     }
                 }
 
-                if (repeatMode == AlarmRepeatMode.FLASH_SALE) {
+                if (repeatMode == AlarmRepeatMode.FLASH_SALE && second > 0) {
                     Text(
-                        text = "秒抢模式已开启秒级滚轮，精确到秒触发强提醒闹铃。",
+                        text = "秒抢模式精确到秒，建议在多任务界面锁定聆光避免被系统清理。",
                         color = CalmColors.AccentBlue,
+                        fontSize = 11.5.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    Text(
+                        text = "已自动托管至手机系统闹钟，退出或清理后台也会准点响铃。",
+                        color = CalmColors.SafeGreen,
                         fontSize = 11.5.sp,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth()
@@ -745,13 +753,15 @@ fun CalendarReminderSheet(
                                 }
                             }
                         )
-                        if (!hasCalendarPermission) {
-                            Text(
-                                text = "授权日历权限后，新建提醒将自动同步至手机自带日历。",
-                                color = CalmColors.TextMuted,
-                                fontSize = 11.5.sp
-                            )
-                        }
+                        Text(
+                            text = if (hasCalendarPermission) {
+                                "同步至系统日历后，即使退出或清理软件后台也能准点收到系统通知。"
+                            } else {
+                                "授权日历权限后，新建提醒将自动同步至手机自带日历，后台清理也能准点提醒。"
+                            },
+                            color = CalmColors.TextMuted,
+                            fontSize = 11.5.sp
+                        )
                     }
                 }
             }

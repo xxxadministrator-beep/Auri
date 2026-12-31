@@ -16,6 +16,7 @@ import com.example.calmbuds.model.CalendarEventItem
 import com.example.calmbuds.model.CalendarScheduleUiState
 import com.example.calmbuds.model.UserTaskReminder
 import com.example.calmbuds.model.computeNextAlarmEpochMs
+import com.example.calmbuds.service.SystemClockAlarmBridge
 import com.example.calmbuds.service.TaskReminderScheduler
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
@@ -127,7 +128,7 @@ class CalendarScheduleRepository private constructor(context: Context) {
         val safeBefore = remindBeforeMinutes.coerceIn(0, 180)
         val now = System.currentTimeMillis()
         val effectiveEventMs = if (eventTimeMs <= now + 1_000L) now + 60_000L else eventTimeMs
-        val triggerAtMs = if (isAlarm) {
+        val triggerAtMs = if (isAlarm && repeatMode == AlarmRepeatMode.FLASH_SALE) {
             effectiveEventMs
         } else {
             (effectiveEventMs - safeBefore * 60_000L).coerceAtLeast(now + 1_000L)
@@ -153,6 +154,23 @@ class CalendarScheduleRepository private constructor(context: Context) {
             }
         }
 
+        // Delegate standard alarms (non-second-precision) directly to Android's System Clock app
+        // so they survive ColorOS o-stop(40) / swipe-away force-stop / Doze / reboot completely!
+        var syncedToSystemClock = false
+        if (isAlarm && (repeatMode != AlarmRepeatMode.FLASH_SALE || targetSecond == 0)) {
+            val triggerZdt = Instant.ofEpochMilli(triggerAtMs).atZone(ZoneId.systemDefault())
+            syncedToSystemClock = SystemClockAlarmBridge.writeSystemAlarm(
+                context = appContext,
+                hour = triggerZdt.hour,
+                minute = triggerZdt.minute,
+                message = cleanTitle,
+                repeatMode = repeatMode,
+                customDaysMask = customDaysMask and 0x7F,
+                ringtoneUri = ringtoneUri,
+                vibrate = vibrationMode != AlarmVibrationMode.OFF
+            )
+        }
+
         val id = System.currentTimeMillis()
         val item = UserTaskReminder(
             id = id,
@@ -175,7 +193,8 @@ class CalendarScheduleRepository private constructor(context: Context) {
             snoozeIntervalMin = snoozeIntervalMin.coerceIn(1, 60),
             snoozeMaxCount = snoozeMaxCount.coerceIn(1, 20),
             snoozeUsedCount = 0,
-            isEnabled = true
+            isEnabled = true,
+            syncedToSystemClock = syncedToSystemClock
         )
 
         val updated = synchronized(lock) {
@@ -186,7 +205,10 @@ class CalendarScheduleRepository private constructor(context: Context) {
             sorted
         }
 
-        TaskReminderScheduler.schedule(appContext, item)
+        // Only arm Auri's internal AlarmManager when System Clock isn't already hosting the alarm
+        if (!syncedToSystemClock) {
+            TaskReminderScheduler.schedule(appContext, item)
+        }
         _state.update { it.copy(taskReminders = updated) }
         if (syncedEventId != null) {
             refresh()
@@ -195,11 +217,14 @@ class CalendarScheduleRepository private constructor(context: Context) {
             saved = true,
             syncedCalendarEventId = syncedEventId,
             syncedCalendarName = syncedCalName,
-            syncError = syncError
+            syncError = syncError,
+            syncedToSystemClock = syncedToSystemClock
         )
     }
 
     fun remindForSystemEvent(event: CalendarEventItem, remindBeforeMinutes: Int = 10): UserTaskReminder? {
+        val now = System.currentTimeMillis()
+        if (event.startMs <= now + 5_000L) return null
         val alreadyExists = synchronized(lock) {
             loadRemindersLocked().firstOrNull {
                 !it.isCompleted && it.syncedCalendarEventId == event.id
@@ -207,9 +232,15 @@ class CalendarScheduleRepository private constructor(context: Context) {
         }
         if (alreadyExists != null) return alreadyExists
 
+        // Write a genuine CalendarContract.Reminders row into the system calendar event so
+        // ColorOS Calendar itself fires the alert even when Auri is force-stopped!
+        if (hasWritePermission() && hasReadPermission()) {
+            ensureSystemCalendarReminderRow(event.id, remindBeforeMinutes)
+        }
+
         val id = System.currentTimeMillis()
         val triggerAtMs = (event.startMs - remindBeforeMinutes * 60_000L)
-            .coerceAtLeast(System.currentTimeMillis() + 5_000L)
+            .coerceAtLeast(now + 5_000L)
         val item = UserTaskReminder(
             id = id,
             title = event.title,
@@ -233,6 +264,48 @@ class CalendarScheduleRepository private constructor(context: Context) {
         TaskReminderScheduler.schedule(appContext, item)
         _state.update { it.copy(taskReminders = updated) }
         return item
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun ensureSystemCalendarReminderRow(eventId: Long, minutes: Int) {
+        runCatching {
+            val safeMin = minutes.coerceAtLeast(0)
+            var exists = false
+            appContext.contentResolver.query(
+                CalendarContract.Reminders.CONTENT_URI,
+                arrayOf(CalendarContract.Reminders._ID, CalendarContract.Reminders.MINUTES),
+                "${CalendarContract.Reminders.EVENT_ID} = ?",
+                arrayOf(eventId.toString()),
+                null
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    if (c.getInt(1) == safeMin) {
+                        exists = true
+                        break
+                    }
+                }
+            }
+            if (!exists) {
+                val values = ContentValues().apply {
+                    put(CalendarContract.Reminders.EVENT_ID, eventId)
+                    put(CalendarContract.Reminders.MINUTES, safeMin)
+                    put(CalendarContract.Reminders.METHOD, CalendarContract.Reminders.METHOD_ALERT)
+                }
+                appContext.contentResolver.insert(CalendarContract.Reminders.CONTENT_URI, values)
+                val evValues = ContentValues().apply {
+                    put(CalendarContract.Events.HAS_ALARM, 1)
+                }
+                appContext.contentResolver.update(
+                    ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId),
+                    evValues,
+                    null,
+                    null
+                )
+                Log.i(TAG, "Added system calendar reminder row for eventId=$eventId minutes=$safeMin")
+            }
+        }.onFailure { err ->
+            Log.w(TAG, "Failed adding system calendar reminder row for eventId=$eventId", err)
+        }
     }
 
     fun setTaskCompleted(id: Long, completed: Boolean) {
@@ -632,7 +705,8 @@ class CalendarScheduleRepository private constructor(context: Context) {
                         snoozeIntervalMin = o.optInt("snoozeIntervalMin", 5).coerceIn(1, 60),
                         snoozeMaxCount = o.optInt("snoozeMaxCount", 3).coerceIn(1, 20),
                         snoozeUsedCount = o.optInt("snoozeUsedCount", 0).coerceAtLeast(0),
-                        isEnabled = o.optBoolean("isEnabled", !o.optBoolean("isCompleted", false))
+                        isEnabled = o.optBoolean("isEnabled", !o.optBoolean("isCompleted", false)),
+                        syncedToSystemClock = o.optBoolean("syncedToSystemClock", false)
                     )
                 )
             }
@@ -666,6 +740,7 @@ class CalendarScheduleRepository private constructor(context: Context) {
                     put("snoozeMaxCount", r.snoozeMaxCount)
                     put("snoozeUsedCount", r.snoozeUsedCount)
                     put("isEnabled", r.isEnabled)
+                    put("syncedToSystemClock", r.syncedToSystemClock)
                 }
             )
         }
