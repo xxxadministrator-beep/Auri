@@ -15,19 +15,78 @@ data class ParsedBleBattery(
     val leftCharging: Boolean? = null,
     val rightCharging: Boolean? = null,
     val caseCharging: Boolean? = null,
-    val protocolLabel: String
+    val protocolLabel: String,
+    val productId: String? = null
 )
 
 object BluetoothBatteryAdvParser {
 
     private const val APPLE_COMPANY_ID = 0x004C
+    private const val OPPO_COMPANY_ID = 0x079A
+    private const val ONEPLUS_COMPANY_ID = 0x072F
     private val FAST_PAIR_SERVICE_UUID = ParcelUuid(UUID.fromString("0000fe2c-0000-1000-8000-00805f9b34fb"))
 
     fun parse(record: ScanRecord?): ParsedBleBattery? {
         if (record == null) return null
         parseAppleProximityPairing(record)?.let { return it }
+        parseOppoFastPairAdv(record)?.let { return it }
         parseGoogleFastPair(record)?.let { return it }
         return null
+    }
+
+    /**
+     * Parses OPPO (0x079A) & OnePlus (0x072F) BLE fast-pairing manufacturer data:
+     * [0..2]: 3-byte LE Product ID, [3..4]: LE Flags (bit 0 must be set),
+     * [5]: 0x01 or 0x03, [6]: 0x98, then optional fields controlled by flag bits 1..4:
+     * bit 1 (0x02): pairing state (1B)
+     * bit 2 (0x04): other address (6B)
+     * bit 3 (0x08): earbuds status (1B)
+     * bit 4 (0x10): battery [L, R, Case] (3B), each byte bit 0 = valid, bits 1..7 = level 0..100
+     */
+    private fun parseOppoFastPairAdv(record: ScanRecord): ParsedBleBattery? {
+        val data = record.getManufacturerSpecificData(OPPO_COMPANY_ID)
+            ?: record.getManufacturerSpecificData(ONEPLUS_COMPANY_ID)
+            ?: return null
+        if (data.size < 7) return null
+
+        val flags = (data[3].toInt() and 0xFF) or ((data[4].toInt() and 0xFF) shl 8)
+        if ((flags and 0x01) == 0) return null
+
+        val markerLow = data[5].toInt() and 0xFF
+        val markerHigh = data[6].toInt() and 0xFF
+        if (markerHigh != 0x98 || (markerLow != 0x01 && markerLow != 0x03)) return null
+
+        val pid = String.format(
+            "%02X%02X%02X",
+            data[2].toInt() and 0xFF,
+            data[1].toInt() and 0xFF,
+            data[0].toInt() and 0xFF
+        )
+
+        var offset = 7
+        if ((flags and 0x02) != 0) offset += 1
+        if ((flags and 0x04) != 0) offset += 6
+        if ((flags and 0x08) != 0) offset += 1
+        if ((flags and 0x10) == 0 || offset + 3 > data.size) return null
+
+        fun decodeOppoByte(b: Byte): Int? {
+            val v = b.toInt() and 0xFF
+            if ((v and 0x01) == 0) return null
+            return ((v ushr 1) and 0x7F).takeIf { it in 1..100 }
+        }
+
+        val l = decodeOppoByte(data[offset])
+        val r = decodeOppoByte(data[offset + 1])
+        val c = decodeOppoByte(data[offset + 2])
+        if (l == null && r == null && c == null) return null
+
+        return ParsedBleBattery(
+            leftPercent = l,
+            rightPercent = r,
+            casePercent = c,
+            protocolLabel = "OPPO/一加 BLE 广播",
+            productId = pid
+        )
     }
 
     /**

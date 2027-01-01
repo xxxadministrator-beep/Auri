@@ -60,6 +60,7 @@ import com.example.calmbuds.audio.SafeVolumeGuard
 import com.example.calmbuds.audio.SafeVolumeGuardState
 import com.example.calmbuds.bluetooth.CompanionPresenceState
 import com.example.calmbuds.bluetooth.OemAutoStartHelper
+import com.example.calmbuds.bluetooth.OppoHeyMelodySpp
 import com.example.calmbuds.data.WeatherUiState
 import com.example.calmbuds.model.AncMode
 import com.example.calmbuds.model.AncUiState
@@ -419,6 +420,16 @@ fun TodayTab(
                             }
 
                             SplitBatteryRow(headset = headset)
+
+                            if (headset.caseBatteryPercent == null &&
+                                OppoHeyMelodySpp.isOppoFamilyDevice(headset.deviceName)
+                            ) {
+                                Text(
+                                    text = "打开充电盒盖并点右上角「刷新」可读取充电盒电量（关盖后盒体休眠不上报）",
+                                    color = CalmColors.TextMuted,
+                                    fontSize = 11.sp
+                                )
+                            }
 
                             // 华为已知协议读到的固件版本与佩戴状态（有数据才显示）
                             val huaweiInfo = listOfNotNull(

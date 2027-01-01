@@ -89,13 +89,20 @@ class BluetoothHeadsetMonitor(context: Context) {
                 lowerName.contains("solo") ||
                 lowerName.contains("studio buds")
             val isAppleAdv = parsed.protocolLabel.contains("Apple", ignoreCase = true)
-            val withinConnectWindow = (System.currentTimeMillis() - lastConnectedAtMs) in 0L..20_000L
+            val isOppoAdv = parsed.protocolLabel.contains("OPPO", ignoreCase = true)
+            val isOppoDevice = OppoHeyMelodySpp.isOppoFamilyDevice(cur.deviceName, emptyList())
+            val knownPid = OppoHeyMelodySpp.state.value.productId
+            val pidMatch = knownPid != null && parsed.productId != null &&
+                knownPid.equals(parsed.productId, ignoreCase = true)
+            val withinActiveWindow = (System.currentTimeMillis() - maxOf(lastConnectedAtMs, lastRefreshAtMs)) in 0L..25_000L
 
-            // Prevent passerby AirPods/Fast Pair beacons from spoofing the user's connected headset
+            // Prevent passerby AirPods/OPPO/Fast Pair beacons from spoofing the user's connected headset
             val trusted = when {
                 addrMatch -> true
+                pidMatch -> true
                 isAppleAdv -> isAppleDevice && result.rssi >= -62
-                else -> withinConnectWindow && result.rssi >= -55
+                isOppoAdv -> isOppoDevice && result.rssi >= -65
+                else -> withinActiveWindow && result.rssi >= -58
             }
             if (trusted) {
                 updateSplitBattery(
@@ -120,6 +127,8 @@ class BluetoothHeadsetMonitor(context: Context) {
     private var lastDevice: BluetoothDevice? = null
     @Volatile
     private var lastConnectedAtMs: Long = 0L
+    @Volatile
+    private var lastRefreshAtMs: Long = 0L
 
     @SuppressLint("MissingPermission")
     fun currentDeviceClass(): Int? =
@@ -541,6 +550,7 @@ class BluetoothHeadsetMonitor(context: Context) {
 
         if (primaryDevice == null) {
             HuaweiFreeBudsSpp.stop()
+            OppoHeyMelodySpp.stop()
             closeGatt()
             stopBleBatteryAdvBurst()
             lastDevice = null
@@ -569,14 +579,19 @@ class BluetoothHeadsetMonitor(context: Context) {
         }
 
         val sameDevice = (_headsetInfo.value.deviceAddress == addr && lastDevice != null)
+        val nowMs = System.currentTimeMillis()
+        lastRefreshAtMs = nowMs
         if (!sameDevice) {
-            lastConnectedAtMs = System.currentTimeMillis()
+            lastConnectedAtMs = nowMs
         }
         lastDevice = primaryDevice
         onPrimaryDeviceChanged?.invoke(primaryDevice)
 
+        val devUuids = runCatching { primaryDevice.uuids?.map { it.uuid }.orEmpty() }.getOrDefault(emptyList())
+
         // 华为 FreeBuds 走已知 SPP 协议读精确 L/R/盒电量、佩戴与固件
         if (HuaweiFreeBudsSpp.isHuaweiBuds(name)) {
+            OppoHeyMelodySpp.stop()
             HuaweiFreeBudsSpp.onBattery = { st ->
                 updateSplitBattery(
                     left = st.left,
@@ -596,8 +611,42 @@ class BluetoothHeadsetMonitor(context: Context) {
                 }
             }
             HuaweiFreeBudsSpp.start(appContext, primaryDevice)
+        } else if (OppoHeyMelodySpp.isOppoFamilyDevice(name, devUuids)) {
+            // OPPO / 一加 / 真我（欢律系）走 OPOv1 SPP 协议读精确 L/R/盒电量、佩戴、开盖与固件
+            HuaweiFreeBudsSpp.stop()
+            OppoHeyMelodySpp.onBattery = { st ->
+                if (st.left != null || st.right != null || st.caseBat != null) {
+                    updateSplitBattery(
+                        left = st.left,
+                        right = st.right,
+                        caseBat = st.caseBat,
+                        source = BatterySource.OPPO_SPP,
+                        leftCharging = st.leftCharging,
+                        rightCharging = st.rightCharging,
+                        caseCharging = st.caseCharging
+                    )
+                }
+                if (st.firmware != null || st.leftInEar != null || st.rightInEar != null) {
+                    _headsetInfo.update { cur ->
+                        cur.copy(
+                            firmwareVersion = st.firmware ?: cur.firmwareVersion,
+                            leftInEar = st.leftInEar ?: cur.leftInEar,
+                            rightInEar = st.rightInEar ?: cur.rightInEar
+                        )
+                    }
+                }
+            }
+            OppoHeyMelodySpp.onLidOpened = {
+                mainHandler.post {
+                    if (_headsetInfo.value.caseBatteryPercent == null) {
+                        startBleBatteryAdvBurst()
+                    }
+                }
+            }
+            OppoHeyMelodySpp.start(appContext, primaryDevice)
         } else {
             HuaweiFreeBudsSpp.stop()
+            OppoHeyMelodySpp.stop()
         }
 
         // Start with existing battery if still on same device, otherwise probe fresh
@@ -611,12 +660,17 @@ class BluetoothHeadsetMonitor(context: Context) {
 
         // Layer 2: safe Android metadata reflection (keys 10=L, 11=R, 12=Case)
         val (metaL, metaR, metaC) = readSplitBatteryViaMetadata(primaryDevice)
-        if ((metaL != null || metaR != null) && source != BatterySource.HUAWEI_SPP) {
-            leftBat = metaL
-            rightBat = metaR
+        if ((metaL != null || metaR != null || metaC != null) &&
+            source != BatterySource.HUAWEI_SPP &&
+            source != BatterySource.OPPO_SPP
+        ) {
+            leftBat = metaL ?: leftBat
+            rightBat = metaR ?: rightBat
             caseBat = metaC ?: caseBat
-            splitIndep = true
-            battery = listOfNotNull(metaL, metaR).minOrNull() ?: battery
+            if (metaL != null || metaR != null) {
+                splitIndep = true
+                battery = listOfNotNull(leftBat, rightBat).minOrNull() ?: battery
+            }
             source = BatterySource.REFLECTION
         }
 
@@ -658,8 +712,8 @@ class BluetoothHeadsetMonitor(context: Context) {
 
         // Layer 1: attempt standard GATT Battery Service (0x180F / 0x2A19) read & notify
         ensureGattBattery(primaryDevice, addr)
-        // Layer 1b: short 7-second passive BLE advertisement burst for AirPods/Beats/Fast Pair L/R/Case battery
-        if (!splitIndep) {
+        // Layer 1b: 10-second passive BLE advertisement burst for AirPods/Beats/OPPO/OnePlus/Fast Pair L/R/Case battery
+        if (!splitIndep || caseBat == null) {
             startBleBatteryAdvBurst()
         }
     }
@@ -667,6 +721,7 @@ class BluetoothHeadsetMonitor(context: Context) {
     fun stop() {
         started = false
         HuaweiFreeBudsSpp.stop()
+        OppoHeyMelodySpp.stop()
         closeGatt()
         stopBleBatteryAdvBurst()
         closeProfileProxies()
@@ -742,6 +797,8 @@ class BluetoothHeadsetMonitor(context: Context) {
             val vendorFilter = IntentFilter(BluetoothHeadset.ACTION_VENDOR_SPECIFIC_HEADSET_EVENT).apply {
                 addCategory(BluetoothHeadset.VENDOR_SPECIFIC_HEADSET_EVENT_COMPANY_ID_CATEGORY + "." + BluetoothAssignedNumbers.APPLE)
                 addCategory(BluetoothHeadset.VENDOR_SPECIFIC_HEADSET_EVENT_COMPANY_ID_CATEGORY + "." + BluetoothAssignedNumbers.PLANTRONICS)
+                addCategory(BluetoothHeadset.VENDOR_SPECIFIC_HEADSET_EVENT_COMPANY_ID_CATEGORY + ".1946") // OPPO 0x079A
+                addCategory(BluetoothHeadset.VENDOR_SPECIFIC_HEADSET_EVENT_COMPANY_ID_CATEGORY + ".1839") // OnePlus 0x072F
             }
             runCatching {
                 ContextCompat.registerReceiver(
@@ -911,19 +968,28 @@ class BluetoothHeadsetMonitor(context: Context) {
     ) {
         mainHandler.post {
             _headsetInfo.update { current ->
-                val minEar = listOfNotNull(left, right).minOrNull() ?: current.batteryPercent
+                val newLeft = left?.coerceIn(0, 100) ?: current.leftBatteryPercent
+                val newRight = right?.coerceIn(0, 100) ?: current.rightBatteryPercent
+                val newCase = caseBat?.coerceIn(0, 100) ?: current.caseBatteryPercent
+                val minEar = listOfNotNull(newLeft, newRight).minOrNull() ?: current.batteryPercent
+                val keepPrimarySource =
+                    (current.batterySource == BatterySource.HUAWEI_SPP || current.batterySource == BatterySource.OPPO_SPP) &&
+                        source != current.batterySource &&
+                        source != BatterySource.HUAWEI_SPP &&
+                        source != BatterySource.OPPO_SPP
+                val finalSource = if (keepPrimarySource) current.batterySource else source
                 current.copy(
                     batteryPercent = minEar,
-                    leftBatteryPercent = left?.coerceIn(0, 100) ?: current.leftBatteryPercent,
-                    rightBatteryPercent = right?.coerceIn(0, 100) ?: current.rightBatteryPercent,
-                    caseBatteryPercent = caseBat?.coerceIn(0, 100) ?: current.caseBatteryPercent,
+                    leftBatteryPercent = newLeft,
+                    rightBatteryPercent = newRight,
+                    caseBatteryPercent = newCase,
                     leftCharging = leftCharging ?: current.leftCharging,
                     rightCharging = rightCharging ?: current.rightCharging,
                     caseCharging = caseCharging ?: current.caseCharging,
-                    isSplitBatteryIndependent = (left != null || right != null),
-                    batterySource = source,
+                    isSplitBatteryIndependent = (newLeft != null || newRight != null),
+                    batterySource = finalSource,
                     lastUpdatedMillis = System.currentTimeMillis(),
-                    statusNote = "左右耳独立上报（来源：${source.label}）"
+                    statusNote = "左右耳独立上报（来源：${finalSource.label}）"
                 )
             }
         }
@@ -946,7 +1012,7 @@ class BluetoothHeadsetMonitor(context: Context) {
         if (ok) {
             advBatteryScanActive = true
             mainHandler.removeCallbacks(stopAdvBurstRunnable)
-            mainHandler.postDelayed(stopAdvBurstRunnable, 7000L)
+            mainHandler.postDelayed(stopAdvBurstRunnable, 10_000L)
         }
     }
 
@@ -978,6 +1044,27 @@ class BluetoothHeadsetMonitor(context: Context) {
                 }
                 i += 2
             }
+        } else if (cmd.equals("+VDBTY", ignoreCase = true) && args.size >= 3) {
+            // OPPO / OnePlus / realme HFP vendor battery: [count, id1, pct1, ...] (1=L, 2=R, 3=Case)
+            var left: Int? = null
+            var right: Int? = null
+            var caseBat: Int? = null
+            var i = 1
+            while (i + 1 < args.size) {
+                val id = (args[i] as? Number)?.toInt() ?: args[i]?.toString()?.toIntOrNull()
+                val pct = (args[i + 1] as? Number)?.toInt() ?: args[i + 1]?.toString()?.toIntOrNull()
+                if (pct != null && pct in 1..100) {
+                    when (id) {
+                        1 -> left = pct
+                        2 -> right = pct
+                        3 -> caseBat = pct
+                    }
+                }
+                i += 2
+            }
+            if (left != null || right != null || caseBat != null) {
+                updateSplitBattery(left, right, caseBat, BatterySource.HFP_VENDOR)
+            }
         } else if (cmd.equals("+XEVENT", ignoreCase = true) && args.size >= 3) {
             val tag = args[0]?.toString() ?: return
             if (tag.equals("BATTERY", ignoreCase = true)) {
@@ -1001,7 +1088,10 @@ class BluetoothHeadsetMonitor(context: Context) {
                     return@update current
                 }
                 val keepSplit = current.isSplitBatteryIndependent &&
-                    (current.batterySource == BatterySource.GATT || current.batterySource == BatterySource.HUAWEI_SPP || current.leftBatteryPercent != null)
+                    (current.batterySource == BatterySource.GATT ||
+                        current.batterySource == BatterySource.HUAWEI_SPP ||
+                        current.batterySource == BatterySource.OPPO_SPP ||
+                        current.leftBatteryPercent != null)
                 current.copy(
                     batteryPercent = level.coerceIn(0, 100),
                     batterySource = if (keepSplit) current.batterySource else source,

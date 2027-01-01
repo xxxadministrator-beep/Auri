@@ -85,6 +85,11 @@ class HeadsetAncController(context: Context) {
         HUAWEI_FREEBUDS(
             "华为 FreeBuds 协议（SPP）",
             UUID.fromString("00001101-0000-1000-8000-00805f9b34fb")
+        ),
+        OPPO_HEYMELODY(
+            "OPPO / 欢律降噪协议（SPP）",
+            OppoHeyMelodySpp.UUID_OPPO_PRIMARY,
+            listOf(OppoHeyMelodySpp.UUID_OPPO_LEGACY)
         )
     }
 
@@ -133,22 +138,35 @@ class HeadsetAncController(context: Context) {
             _uiState.value = AncUiState(isSupported = false)
         } else {
             val protocol = detected.first
-            if (protocol == AncProtocol.HUAWEI_FREEBUDS) {
-                HuaweiFreeBudsSpp.onAncChanged = { mode ->
-                    _uiState.update { it.copy(currentMode = mode) }
+            when (protocol) {
+                AncProtocol.HUAWEI_FREEBUDS -> {
+                    HuaweiFreeBudsSpp.onAncChanged = { mode ->
+                        _uiState.update { it.copy(currentMode = mode) }
+                    }
                 }
+                AncProtocol.OPPO_HEYMELODY -> {
+                    OppoHeyMelodySpp.onAncChanged = { mode ->
+                        _uiState.update { it.copy(currentMode = mode) }
+                    }
+                }
+                else -> Unit
             }
-            val prevMode = if (protocol == AncProtocol.HUAWEI_FREEBUDS) {
-                HuaweiFreeBudsSpp.state.value.ancMode ?: _uiState.value.currentMode
+            val prevMode = when (protocol) {
+                AncProtocol.HUAWEI_FREEBUDS -> HuaweiFreeBudsSpp.state.value.ancMode ?: _uiState.value.currentMode
+                AncProtocol.OPPO_HEYMELODY -> OppoHeyMelodySpp.state.value.ancMode ?: _uiState.value.currentMode
+                else -> _uiState.value.currentMode
+            }
+            val note = if (protocol == AncProtocol.OPPO_HEYMELODY && OppoHeyMelodySpp.state.value.channelOccupied) {
+                "已识别 ${protocol.displayName} · 如切换无响应可先退出「欢律」后台"
             } else {
-                _uiState.value.currentMode
+                "已识别 ${protocol.displayName} · 可切换关闭 / 降噪 / 通透"
             }
             _uiState.value = AncUiState(
                 isSupported = true,
                 protocolName = protocol.displayName,
                 currentMode = prevMode,
                 isSwitching = false,
-                statusNote = "已识别 ${protocol.displayName} · 可切换关闭 / 降噪 / 通透"
+                statusNote = note
             )
         }
     }
@@ -170,6 +188,27 @@ class HeadsetAncController(context: Context) {
 
         scope.launch {
             switchMutex.withLock {
+                if (protocol == AncProtocol.OPPO_HEYMELODY) {
+                    val result = OppoHeyMelodySpp.setAncMode(targetMode)
+                    _uiState.update {
+                        it.copy(
+                            currentMode = if (result == OppoHeyMelodySpp.AncSwitchResult.SUCCESS) targetMode else prevMode,
+                            isSwitching = false,
+                            statusNote = when (result) {
+                                OppoHeyMelodySpp.AncSwitchResult.SUCCESS ->
+                                    "已切换至「${targetMode.label}」（${protocol.displayName}）"
+                                OppoHeyMelodySpp.AncSwitchResult.NEED_IN_EAR ->
+                                    "请至少佩戴一只耳机后再切换「${targetMode.label}」"
+                                OppoHeyMelodySpp.AncSwitchResult.CHANNEL_OCCUPIED ->
+                                    "通道被系统「无线耳机」或「欢律」占用，暂时无法写入（可退出欢律后重试）"
+                                OppoHeyMelodySpp.AncSwitchResult.FAILED ->
+                                    "切换未生效：请确认耳机已佩戴且未被官方 App 占用"
+                            }
+                        )
+                    }
+                    return@withLock
+                }
+
                 val ok = sendProtocolCommand(device, protocol, uuid, targetMode)
                 _uiState.update {
                     it.copy(
@@ -307,7 +346,8 @@ class HeadsetAncController(context: Context) {
                     out.write(frame)
                     out.flush()
                 }
-                AncProtocol.HUAWEI_FREEBUDS -> Unit // handled above
+                AncProtocol.HUAWEI_FREEBUDS,
+                AncProtocol.OPPO_HEYMELODY -> Unit // handled above
             }
             Thread.sleep(90L)
             true
@@ -319,6 +359,25 @@ class HeadsetAncController(context: Context) {
     }
 
     private fun detectProtocol(uuids: List<UUID>, lowerName: String): Pair<AncProtocol, UUID>? {
+        val normName = OppoHeyMelodySpp.normalizeName(lowerName)
+
+        // Check OPPO / OnePlus / realme HeyMelody (OPOv1) BEFORE Qualcomm GAIA so 0x1107 is never misclassified
+        if (uuids.contains(OppoHeyMelodySpp.UUID_OPPO_PRIMARY) &&
+            OppoHeyMelodySpp.isOppoFamilyAncCandidate(normName, uuids)
+        ) {
+            return AncProtocol.OPPO_HEYMELODY to OppoHeyMelodySpp.UUID_OPPO_PRIMARY
+        }
+        if (OppoHeyMelodySpp.isOppoFamilyAncCandidate(normName, emptyList())) {
+            val uuid = if (uuids.contains(OppoHeyMelodySpp.UUID_OPPO_LEGACY) &&
+                !uuids.contains(OppoHeyMelodySpp.UUID_OPPO_PRIMARY)
+            ) {
+                OppoHeyMelodySpp.UUID_OPPO_LEGACY
+            } else {
+                OppoHeyMelodySpp.UUID_OPPO_PRIMARY
+            }
+            return AncProtocol.OPPO_HEYMELODY to uuid
+        }
+
         val exactUuidOrder = listOf(
             AncProtocol.APPLE_AAP,
             AncProtocol.SONY_MDR,
