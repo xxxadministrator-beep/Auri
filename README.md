@@ -12,8 +12,8 @@
   <img src="https://img.shields.io/badge/Platform-Android%209%20~%2017-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 9~17" />
   <img src="https://img.shields.io/badge/Language-Kotlin%202.2-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin 2.2" />
   <img src="https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
-  <a href="https://github.com/xxxadministrator-beep/Auri/releases/tag/v2.2.6">
-    <img src="https://img.shields.io/badge/Latest-v2.2.6-0EA5E9?style=flat-square" alt="Latest v2.2.6" />
+  <a href="https://github.com/xxxadministrator-beep/Auri/releases/tag/v2.2.7">
+    <img src="https://img.shields.io/badge/Latest-v2.2.7-0EA5E9?style=flat-square" alt="Latest v2.2.7" />
   </a>
   <a href="https://gitee.com/xxxadministrator/Auri">
     <img src="https://img.shields.io/badge/Mirror-Gitee-C71D23?style=flat-square&logo=gitee&logoColor=white" alt="Gitee 镜像" />
@@ -21,8 +21,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/xxxadministrator-beep/Auri/releases/latest/download/Auri-v2.2.6-debug.apk">
-    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20GitHub%20%E7%9B%B4%E6%8E%A5%E4%B8%8B%E8%BD%BD%20APK-Auri%20v2.2.6-10B981?style=for-the-badge" alt="GitHub 直接下载 Auri v2.2.6 APK" />
+  <a href="https://github.com/xxxadministrator-beep/Auri/releases/latest/download/Auri-v2.2.7-debug.apk">
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20GitHub%20%E7%9B%B4%E6%8E%A5%E4%B8%8B%E8%BD%BD%20APK-Auri%20v2.2.7-10B981?style=for-the-badge" alt="GitHub 直接下载 Auri v2.2.7 APK" />
   </a>
   &nbsp;
   <a href="https://github.com/xxxadministrator-beep/Auri/releases/latest">
@@ -47,17 +47,17 @@
 > 不懂代码也没关系，**不需要下载源码**，直接下载 `.apk` 安装包即可使用。
 
 ### 第 1 步：选择下载渠道
-- **GitHub 直链下载（最新 v2.2.6）**：👉 [**点击直接下载 `Auri-v2.2.6-debug.apk`（约 26.5 MB）**](https://github.com/xxxadministrator-beep/Auri/releases/latest/download/Auri-v2.2.6-debug.apk)
+- **GitHub 直链下载（最新 v2.2.7）**：👉 [**点击直接下载 `Auri-v2.2.7-debug.apk`（约 26.9 MB）**](https://github.com/xxxadministrator-beep/Auri/releases/latest/download/Auri-v2.2.7-debug.apk)
 - **GitHub 版本页**：[**https://github.com/xxxadministrator-beep/Auri/releases/latest**](https://github.com/xxxadministrator-beep/Auri/releases/latest)（在 Assets 中下载 `.apk`）
 - **Gitee 国内仓库与镜像**：[**https://gitee.com/xxxadministrator/Auri**](https://gitee.com/xxxadministrator/Auri) · [**Gitee Releases**](https://gitee.com/xxxadministrator/Auri/releases)（适合国内网络浏览源码与查看镜像发布）
 
-> **文件校验（SHA-256）**：`33D0F53DDBAC4A3F3819E5376A86A44B6A5AA2ECB9191A2A0615E101D7B49934`
+> **文件校验（SHA-256）**：`062EDBB2F68919882250301E53F26618892A63DA6FEBA2EA27DBBEDF820F739C`
 
 ### 第 2 步：安装到手机
-1. 下载完成后，在浏览器下载列表或「文件管理 → 下载」中找到 `Auri-v2.2.6-debug.apk` 点击安装。
+1. 下载完成后，在浏览器下载列表或「文件管理 → 下载」中找到 `Auri-v2.2.7-debug.apk` 点击安装。
 2. 若系统提示 **「允许安装来自此来源的应用」** 或 **「未经应用商店检测 / 开发者未实名认证」**，请选择 **「允许 / 继续安装」**——聆光是完全开源免费的个人项目，未上架商业应用商店，全部源码均在 GitHub 与 Gitee 公开可查。
 3. **软件内直接在线更新（v2.2.6 起支持）**：从 `v2.2.6` 开始，后续发布新版本时软件会自动检测（优先走 Gitee 国内源，GitHub 兜底），点击即可在应用内下载并同签名覆盖安装，无需手动卸载旧版，本地统计与设置全部保留。
-4. **⚠️ 旧版签名冲突提示**：仅当你此前安装的是早期 `v2.1.1-release.apk`（正式签名）时，覆盖安装 `v2.2.6-debug.apk` 会提示 **「已安装签名冲突的应用」**，请**先卸载旧版**（若手机开启了「访客 / 应用分身 / 子用户」，也请确认子空间内无残留）后再安装新版一次；后续版本均可直接在软件内覆盖升级。
+4. **⚠️ 旧版签名冲突提示**：仅当你此前安装的是早期 `v2.1.1-release.apk`（正式签名）时，覆盖安装 `v2.2.7-debug.apk` 会提示 **「已安装签名冲突的应用」**，请**先卸载旧版**（若手机开启了「访客 / 应用分身 / 子用户」，也请确认子空间内无残留）后再安装新版一次；后续版本均可直接在软件内覆盖升级。
 
 ### 第 3 步：首次打开建议授权（约 15 秒）
 1. **附近设备（蓝牙）**：读取耳机/音响连接状态、设备类型与分耳电量。
@@ -73,13 +73,13 @@
 
 ---
 
-## ✨ 核心产品功能（v2.2.6）
+## ✨ 核心产品功能（v2.2.7）
 
 ### 1. 五类蓝牙设备统一记录、管理与 3D 立体旋转展示
 - **硬件级分类识别 + 扩展品牌词库**：自动识别 **盒装无线（TWS_CASE）**、**头戴式（OVER_EAR）**、**双耳塞（EARBUDS）**、**通用耳机 / 颈挂（GENERIC）**、**音响（SPEAKER）**（覆盖 Marshall、JBL Flip/Charge、HomePod、Sonos、小爱、天猫精灵、小度、颈挂等）。
 - **独立 3D 实体建模与实时转台**：五类设备均拥有独立 3D 网格与 Blinn-Phong 三灯渲染，设备页顶层卡片支持持续 3D 旋转并与左右拖拽偏航联动；在「管理设备」切换设备类型时上方实时预览 3D 旋转模型。
 - **全能设备管理**：统一记录时长、分时段分布、音量均值与个人纪录，支持 **重命名、手动修改 3D 类型、排序、合并设备、批量删除（全选 + 二次确认）**。
-- **客观硬件边界说明**：所有走标准 `A2DP / HFP / LE Audio` 的设备均可统一记录与管理；左右耳/盒独立电量仅对支持 BLE GATT `0x180F`、Android Metadata、Huawei FreeBuds SPP 或 Apple/Fast Pair 广播的耳机有效（音响与普通颈挂仅上报整机电量或无电量）；降噪/通透开关已内置 9 套主流品牌硬件协议，其他未公开私有协议的机型暂无法直接写入模式；分贝值为基于手机媒体音量的估算值。
+- **客观硬件边界说明**：所有走标准 `A2DP / HFP / LE Audio` 的设备均可统一记录与管理；左右耳/盒独立电量仅对支持 BLE GATT `0x180F`、Android Metadata、Huawei FreeBuds SPP、OPPO/一加欢律 OPOv1 SPP 或 Apple/OPPO/Fast Pair 广播的耳机有效（音响与普通颈挂仅上报整机电量或无电量）；降噪/通透开关已内置 10 套主流品牌硬件协议，其他未公开私有协议的机型暂无法直接写入模式；分贝值为基于手机媒体音量的估算值。
 
 ### 2. 无边框自然光艺画廊（纯视觉无音效）
 - 设备页顶部彻底告别厚重视频边框，采用 **AGSL `RuntimeShader`（API 33+）+ Canvas 降级（API 28–32）** 全幅无边框渐隐光艺，随下方设备卡片滑动实时拖拽并带惯性漂移：
@@ -102,18 +102,18 @@
 - **双源自动检测**：内置更新检查器，优先访问 Gitee 国内源（`gitee.com` Releases API），GitHub 作为兜底源。
 - **应用内下载与覆盖升级**：检测到新版本后弹窗展示更新日志、实时下载进度条、APK 完整性校验，并通过 `FileProvider` 直接拉起系统安装器同签名覆盖升级，无需卸载旧版或丢失数据；在「今天」页或设置中也可随时手动检查更新。
 
-### 5. 开盒 3D 弹窗、五重电量采集与 9 大协议硬件降噪
+### 5. 开盒 3D 弹窗、五重电量采集与 10 大协议硬件降噪
 - **五层免进软件唤醒机制**：`CompanionDeviceService` + 静态广播冷启守护 + 划卡保活 + 品牌直达自启动引导 + 顶部横幅兜底。
 - **自定义弹窗壁纸**：支持相册图片与 ≤8 秒自动截取静音循环视频壁纸。
-- **五重协议读电量**：BLE GATT `0x180F/0x2A19` 顺序多特征读取 + BLE 广播解析 + HFP 厂商指令 + Android Metadata + 系统广播。
-- **9 大品牌硬件降噪 / 通透协议开关 & 华为 FreeBuds SPP 适配**：原生支持 **Apple AirPods (AAP)、Sony MDR (V1/V2)、Huawei FreeBuds (SPP，含分耳/充电盒电量、固件版本、佩戴状态与降噪模式回读)、Samsung Buds、Bose BMAP、Soundcore、Nothing Ear、Qualcomm GAIA、Xiaomi MMA** 共 9 套硬件协议，在首页与设备详情页提供触感切换开关（降噪 / 通透 / 关闭）。
+- **五重协议读电量**：BLE GATT `0x180F/0x2A19` 顺序多特征读取 + BLE 广播解析（含 Apple、OPPO `0x079A` / 一加 `0x072F`、Fast Pair）+ HFP 厂商指令（含 `+VDBTY`）+ Android Metadata + 系统广播。
+- **10 大品牌硬件降噪 / 通透协议开关（含 OPPO / 一加 / 真我欢律 OPOv1 & 华为 FreeBuds SPP）**：原生支持 **OPPO / OnePlus / realme 欢律（含 Enco X2 充电盒电量、开盖重查与降噪/通透切换 + Fast Pair 只读电量兜底）、Huawei FreeBuds SPP、Apple AirPods (AAP)、Sony MDR (V1/V2)、Samsung Buds、Bose BMAP、Soundcore、Nothing Ear、Qualcomm GAIA、Xiaomi MMA** 共 10 套硬件协议，在首页与设备详情页提供触感切换开关（降噪 / 通透 / 关闭）。
 
 ### 6. 双层安全音量硬上限 & 久戴护耳提醒
 - **双层安全音量守护**：高频动态守护（播放时 120ms / 空闲时 400ms）+ 瞬时数字前置衰减（最高 −36 dB），防止按音量键或连接瞬间突破上限产生爆音。
 - **自定义久戴提醒**：内置 30 / 60 分钟快捷档与任意时长自定义，超时后震动 + 通知 + 悬浮卡片提醒，摘机休息 3 分钟自动清零。
 
-### 7. 全链路全局调音、个性听感与空间音效
-- **全局多段均衡器**：基于 Android `DynamicsProcessing` + 64 段 RBJ 滤波拟合 + 前置衰减与 `-0.5 dB` 限幅器，对网易云、QQ 音乐、B 站等全局生效。
+### 7. 全链路全局调音、10 段全频均衡器（20Hz–20kHz）与空间音效
+- **全局 10 段均衡器 + 「游戏」预设**：覆盖 **32Hz / 64Hz / 125Hz / 250Hz / 500Hz / 1kHz / 2kHz / 4kHz / 8kHz / 20kHz**，内置默认 / 流行 / 摇滚 / 人声 / 低音 / **游戏（听声辨位：抑制爆炸轰头、突出脚步声与声场空气感）**；底层基于 Android `DynamicsProcessing` + 64 段 RBJ 滤波拟合（覆盖 20Hz–20kHz）+ 前置衰减与 `-0.5 dB` 限幅器，对音乐、视频与游戏全局生效，旧版 5 段自定义曲线自动无损迁移。
 - **6 频段左右耳纯音测听 & 声道平衡**：48kHz 汉宁窗防爆音，切屏/锁屏自动静音，自动生成左右耳独立补偿曲线。
 - **空间音效**：协同系统原生 `Spatializer` 与头部追踪，普通耳机提供全局影院/音乐厅声学优化。
 
