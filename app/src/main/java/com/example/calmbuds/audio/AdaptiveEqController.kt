@@ -369,6 +369,7 @@ class EqualizerManager private constructor(context: Context) {
         if (bandIndex !in 0 until EQ_BAND_SPECS.size) return
         val clamped = gainDb.coerceIn(-10f, 10f)
         val updated = _uiState.value.bandGainsDb.toMutableList()
+        while (updated.size < EQ_BAND_SPECS.size) updated.add(0f)
         updated[bandIndex] = clamped
         _uiState.update { it.copy(preset = EqPreset.CUSTOM, bandGainsDb = updated) }
         saveState()
@@ -461,10 +462,14 @@ class EqualizerManager private constructor(context: Context) {
     }
 
     private fun buildCurrentCurve(state: EqUiState): RbjPeqCurveFitter.FittedStereoCurve {
-        val manualBands = if (state.enabled) state.bandGainsDb.toFloatArray() else FloatArray(5) { 0f }
+        val manualBands = if (state.enabled) {
+            FloatArray(EQ_BAND_SPECS.size) { idx -> state.bandGainsDb.getOrElse(idx) { 0f } }
+        } else {
+            FloatArray(EQ_BAND_SPECS.size) { 0f }
+        }
         val autoEq = if (state.enabled) state.autoEqProfile else AutoEqProfile.NONE
         return RbjPeqCurveFitter.fitStereoCurve(
-            userBands5Db = manualBands,
+            userBandsDb = manualBands,
             autoEqProfile = autoEq,
             spatialMode = state.spatialMode,
             systemSpatialActive = state.systemSpatialActive,
@@ -543,8 +548,32 @@ class EqualizerManager private constructor(context: Context) {
         val autoEq = runCatching { AutoEqProfile.valueOf(autoEqName ?: "") }.getOrDefault(AutoEqProfile.NONE)
         val spatialName = prefs.getString(KEY_SPATIAL, SpatialAudioMode.OFF.name)
         val spatial = runCatching { SpatialAudioMode.valueOf(spatialName ?: "") }.getOrDefault(SpatialAudioMode.OFF)
-        val gains = List(5) { idx ->
-            prefs.getFloat("${KEY_BAND_PREFIX}$idx", preset.gainsDb.getOrElse(idx) { 0f })
+        val isSchema10 = prefs.getBoolean(KEY_BAND_SCHEMA_10, false)
+        val gains = if (isSchema10) {
+            List(EQ_BAND_SPECS.size) { idx ->
+                prefs.getFloat("${KEY_BAND_PREFIX}$idx", preset.gainsDb.getOrElse(idx) { 0f })
+            }
+        } else if (preset != EqPreset.CUSTOM) {
+            preset.gainsDb.toList()
+        } else {
+            // Smooth migration from legacy 5-band (60, 250, 1k, 4k, 12k) to 10-band (32..20k)
+            val o0 = prefs.getFloat("${KEY_BAND_PREFIX}0", 0f)
+            val o1 = prefs.getFloat("${KEY_BAND_PREFIX}1", 0f)
+            val o2 = prefs.getFloat("${KEY_BAND_PREFIX}2", 0f)
+            val o3 = prefs.getFloat("${KEY_BAND_PREFIX}3", 0f)
+            val o4 = prefs.getFloat("${KEY_BAND_PREFIX}4", 0f)
+            listOf(
+                o0,
+                o0,
+                (o0 + o1) * 0.5f,
+                o1,
+                (o1 + o2) * 0.5f,
+                o2,
+                (o2 + o3) * 0.5f,
+                o3,
+                (o3 + o4) * 0.5f,
+                o4
+            )
         }
         val balance = prefs.getFloat(KEY_BALANCE, 0f).coerceIn(-1f, 1f)
         val globalFallback = prefs.getBoolean(KEY_GLOBAL_FALLBACK, true)
@@ -580,6 +609,7 @@ class EqualizerManager private constructor(context: Context) {
             putString(KEY_SPATIAL, s.spatialMode.name)
             putFloat(KEY_BALANCE, s.channelBalance)
             putBoolean(KEY_GLOBAL_FALLBACK, s.globalFallbackEnabled)
+            putBoolean(KEY_BAND_SCHEMA_10, true)
             s.bandGainsDb.forEachIndexed { idx, v -> putFloat("${KEY_BAND_PREFIX}$idx", v) }
             putBoolean("hear_enabled", s.hearingProfile.compensationEnabled)
             putInt("hear_strength", s.hearingProfile.strengthPercent)
@@ -599,6 +629,7 @@ class EqualizerManager private constructor(context: Context) {
         private const val KEY_BALANCE = "eq_channel_balance"
         private const val KEY_GLOBAL_FALLBACK = "eq_global_fallback"
         private const val KEY_BAND_PREFIX = "eq_band_"
+        private const val KEY_BAND_SCHEMA_10 = "eq_band_schema_10"
 
         @Volatile
         private var instance: EqualizerManager? = null

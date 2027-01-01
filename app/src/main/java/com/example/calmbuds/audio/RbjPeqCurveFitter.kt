@@ -17,15 +17,15 @@ import kotlin.math.sqrt
  * Analytical RBJ Audio EQ Cookbook parametric equalizer curve fitter.
  *
  * Computes the exact summed magnitude response H(e^{jw}) in dB across multiple biquad filter nodes
- * (User 5-band PEQ + AutoEQ target profile + Spatial EQ overlay), adds independent Left/Right
+ * (User 10-band PEQ + AutoEQ target profile + Spatial EQ overlay), adds independent Left/Right
  * audiometric hearing compensation (capped at +9.0 dB), and resamples along a 64-band logarithmic
- * frequency axis (25 Hz .. 18 kHz) ready for DynamicsProcessing.Eq (Channels 0 & 1).
+ * frequency axis (20 Hz .. 20 kHz) ready for DynamicsProcessing.Eq (Channels 0 & 1).
  */
 object RbjPeqCurveFitter {
 
     const val BAND_COUNT = 64
-    private const val MIN_FREQ_HZ = 25.0
-    private const val MAX_FREQ_HZ = 18_000.0
+    private const val MIN_FREQ_HZ = 20.0
+    private const val MAX_FREQ_HZ = 20_000.0
     private const val SAMPLE_RATE_HZ = 48_000.0
     const val MAX_HEARING_COMP_DB = 9.0f
 
@@ -56,27 +56,28 @@ object RbjPeqCurveFitter {
     }
 
     fun fitStereoCurve(
-        userBands5Db: FloatArray,
+        userBandsDb: FloatArray,
         autoEqProfile: AutoEqProfile,
         spatialMode: SpatialAudioMode,
         systemSpatialActive: Boolean,
         hearingProfile: HearingProfile,
-        adaptiveSceneDelta5Db: FloatArray? = null
+        adaptiveSceneDeltaDb: FloatArray? = null
     ): FittedStereoCurve {
-        val nodes = ArrayList<PeqNode>(16)
+        val nodes = ArrayList<PeqNode>(24)
 
-        // 1. User 5-band PEQ nodes (60Hz Low-Shelf, 250Hz / 1kHz / 4kHz Peaking, 12kHz High-Shelf)
-        val b0 = userBands5Db.getOrElse(0) { 0f } + (adaptiveSceneDelta5Db?.getOrElse(0) { 0f } ?: 0f)
-        val b1 = userBands5Db.getOrElse(1) { 0f } + (adaptiveSceneDelta5Db?.getOrElse(1) { 0f } ?: 0f)
-        val b2 = userBands5Db.getOrElse(2) { 0f } + (adaptiveSceneDelta5Db?.getOrElse(2) { 0f } ?: 0f)
-        val b3 = userBands5Db.getOrElse(3) { 0f } + (adaptiveSceneDelta5Db?.getOrElse(3) { 0f } ?: 0f)
-        val b4 = userBands5Db.getOrElse(4) { 0f } + (adaptiveSceneDelta5Db?.getOrElse(4) { 0f } ?: 0f)
-
-        if (kotlin.math.abs(b0) > 0.05f) nodes.add(PeqNode(FilterType.LOW_SHELF, 75.0, b0.toDouble(), 0.72))
-        if (kotlin.math.abs(b1) > 0.05f) nodes.add(PeqNode(FilterType.PEAKING, 250.0, b1.toDouble(), 1.10))
-        if (kotlin.math.abs(b2) > 0.05f) nodes.add(PeqNode(FilterType.PEAKING, 1000.0, b2.toDouble(), 1.15))
-        if (kotlin.math.abs(b3) > 0.05f) nodes.add(PeqNode(FilterType.PEAKING, 4000.0, b3.toDouble(), 1.15))
-        if (kotlin.math.abs(b4) > 0.05f) nodes.add(PeqNode(FilterType.HIGH_SHELF, 11000.0, b4.toDouble(), 0.75))
+        // 1. User 10-band full-spectrum PEQ nodes (32Hz Low-Shelf, 64Hz..8kHz Peaking, 20kHz High-Shelf)
+        val bandCentersHz = doubleArrayOf(36.0, 64.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 14_500.0)
+        for (idx in bandCentersHz.indices) {
+            val gain = userBandsDb.getOrElse(idx) { 0f } + (adaptiveSceneDeltaDb?.getOrElse(idx) { 0f } ?: 0f)
+            if (kotlin.math.abs(gain) > 0.05f) {
+                val (type, q) = when (idx) {
+                    0 -> FilterType.LOW_SHELF to 0.72
+                    bandCentersHz.lastIndex -> FilterType.HIGH_SHELF to 0.74
+                    else -> FilterType.PEAKING to 1.40
+                }
+                nodes.add(PeqNode(type, bandCentersHz[idx], gain.toDouble(), q))
+            }
+        }
 
         // 2. AutoEQ Target PEQ Nodes
         nodes.addAll(autoEqNodes(autoEqProfile))

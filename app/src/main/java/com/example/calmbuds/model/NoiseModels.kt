@@ -62,15 +62,16 @@ data class HeadsetInfo(
 }
 
 /**
- * 5-band Equalizer presets matching the reference UI (60Hz / 250Hz / 1kHz / 4kHz / 12kHz).
+ * 10-band full-spectrum Equalizer presets (32Hz – 20kHz).
  */
 enum class EqPreset(val label: String, val gainsDb: List<Float>) {
-    DEFAULT("默认", listOf(0f, 0f, 0f, 0f, 0f)),
-    POP("流行", listOf(2.5f, 1.5f, 0.5f, 2.0f, 3.0f)),
-    ROCK("摇滚", listOf(4.5f, 2.0f, -1.0f, 2.5f, 4.0f)),
-    VOCAL("人声", listOf(-2.0f, 0.5f, 3.5f, 3.0f, 1.0f)),
-    BASS_BOOST("低音增强", listOf(6.0f, 4.0f, 0.5f, 0f, 0.5f)),
-    CUSTOM("自定义", listOf(0f, 0f, 0f, 0f, 0f))
+    DEFAULT("默认", List(10) { 0f }),
+    POP("流行", listOf(1.5f, 2.5f, 2.0f, 1.0f, 0f, 0.5f, 1.5f, 2.5f, 3.0f, 2.0f)),
+    ROCK("摇滚", listOf(3.5f, 4.5f, 2.5f, 0.5f, -1.0f, -0.5f, 1.5f, 3.0f, 4.0f, 3.0f)),
+    VOCAL("人声", listOf(-2.0f, -1.5f, -0.5f, 0.5f, 2.0f, 3.5f, 3.5f, 2.5f, 1.0f, 0.5f)),
+    BASS_BOOST("低音增强", listOf(6.5f, 6.0f, 4.5f, 2.0f, 0.5f, 0f, 0f, 0.5f, 0.5f, 0.5f)),
+    GAME("游戏", listOf(-2.5f, -1.5f, -1.0f, -1.5f, 0.5f, 1.5f, 3.5f, 4.5f, 3.0f, 2.0f)),
+    CUSTOM("自定义", List(10) { 0f })
 }
 
 data class EqBandSpec(
@@ -80,18 +81,23 @@ data class EqBandSpec(
 )
 
 val EQ_BAND_SPECS = listOf(
-    EqBandSpec("低音", "60Hz", 60f),
-    EqBandSpec("中低音", "250Hz", 250f),
+    EqBandSpec("极低音", "32Hz", 32f),
+    EqBandSpec("低音", "64Hz", 64f),
+    EqBandSpec("中低音", "125Hz", 125f),
+    EqBandSpec("暖度", "250Hz", 250f),
+    EqBandSpec("中频", "500Hz", 500f),
     EqBandSpec("中音", "1kHz", 1000f),
-    EqBandSpec("中高音", "4kHz", 4000f),
-    EqBandSpec("高音", "12kHz", 12000f)
+    EqBandSpec("人声", "2kHz", 2000f),
+    EqBandSpec("临场", "4kHz", 4000f),
+    EqBandSpec("高频", "8kHz", 8000f),
+    EqBandSpec("极高频", "20kHz", 20000f)
 )
 
 /**
  * AutoEQ / Target response curves computed analytically via RBJ biquads and resampled to 64 bands.
  */
 enum class AutoEqProfile(val label: String, val subtitle: String) {
-    NONE("关闭 AutoEQ", "纯手动 5 段 PEQ"),
+    NONE("关闭 AutoEQ", "纯手动 10 段 PEQ (20Hz–20kHz)"),
     HARMAN_2019("哈曼 2019", "流行参考曲线 · 饱满低频与自然高频"),
     STUDIO_FLAT("参考监听", "平直还原 · 细节通透"),
     WARM_VOCAL("温暖人声", "柔化齿音 · 突出人声厚度"),
@@ -121,7 +127,7 @@ data class EqUiState(
     val enabled: Boolean = true,
     val preset: EqPreset = EqPreset.DEFAULT,
     val autoEqProfile: AutoEqProfile = AutoEqProfile.NONE,
-    val bandGainsDb: List<Float> = listOf(0f, 0f, 0f, 0f, 0f), // Range -10f..+10f dB
+    val bandGainsDb: List<Float> = List(EQ_BAND_SPECS.size) { 0f }, // Range -10f..+10f dB
     val channelBalance: Float = 0f,                             // -1.0 (Full Left) .. 0.0 (Center) .. +1.0 (Full Right)
     val globalFallbackEnabled: Boolean = true,                  // Session 0 compatibility fallback toggle
     val activeSessionCount: Int = 0,

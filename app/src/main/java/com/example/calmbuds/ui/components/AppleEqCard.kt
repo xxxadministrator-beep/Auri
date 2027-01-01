@@ -60,10 +60,11 @@ fun AppleEqualizerCard(
             EqPreset.POP,
             EqPreset.ROCK,
             EqPreset.VOCAL,
-            EqPreset.BASS_BOOST
+            EqPreset.BASS_BOOST,
+            EqPreset.GAME
         )
     }
-    val presetLabels = remember { listOf("默认", "流行", "摇滚", "人声", "低音") }
+    val presetLabels = remember { listOf("默认", "流行", "摇滚", "人声", "低音", "游戏") }
     val activeIdx = presets.indexOf(eqState.preset).coerceAtLeast(0)
 
     GlassCard(
@@ -95,7 +96,7 @@ fun AppleEqualizerCard(
                             letterSpacing = (-0.3).sp
                         )
                         Text(
-                            text = if (!eqState.enabled) "已关闭" else "${eqState.preset.label} · 全局生效",
+                            text = if (!eqState.enabled) "已关闭" else "${eqState.preset.label} · 10段 20Hz–20kHz · 全局生效",
                             color = CalmColors.TextSecondary,
                             fontSize = 11.5.sp
                         )
@@ -112,14 +113,14 @@ fun AppleEqualizerCard(
                 items = presetLabels,
                 selectedIndex = activeIdx,
                 onSelectIndex = { idx -> presets.getOrNull(idx)?.let(onSelectPreset) },
-                height = 39.dp,
-                fontSize = 12.sp
+                height = 38.dp,
+                fontSize = 11.5.sp
             )
 
-            // 5 plump sliders
+            // 10 full-spectrum tactile sliders (32Hz – 20kHz)
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(15.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 EQ_BAND_SPECS.forEachIndexed { idx, spec ->
                     val gainDb = eqState.bandGainsDb.getOrElse(idx) { 0f }
@@ -234,7 +235,7 @@ private fun AppleEqBandRow(
 
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(7.dp)
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -244,7 +245,7 @@ private fun AppleEqBandRow(
             Text(
                 text = title,
                 color = if (enabled) CalmColors.TextPrimary else CalmColors.TextMuted,
-                fontSize = 14.5.sp,
+                fontSize = 13.5.sp,
                 fontWeight = FontWeight.SemiBold
             )
             Row(
@@ -254,14 +255,14 @@ private fun AppleEqBandRow(
                 Text(
                     text = formattedDb,
                     color = if (abs(gainDb) > 0.1f && enabled) palette.accentBlue else CalmColors.TextMuted,
-                    fontSize = 12.sp,
+                    fontSize = 11.5.sp,
                     fontWeight = FontWeight.Medium,
                     style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum")
                 )
                 Text(
                     text = freqLabel,
                     color = CalmColors.TextSecondary,
-                    fontSize = 12.sp,
+                    fontSize = 11.5.sp,
                     fontWeight = FontWeight.Medium
                 )
             }
@@ -270,7 +271,7 @@ private fun AppleEqBandRow(
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(32.dp)
+                .height(26.dp)
                 .pointerInput(enabled) {
                     detectTapGestures { offset ->
                         if (size.width > 0) updateFromRatio(offset.x / size.width.toFloat())
@@ -289,10 +290,10 @@ private fun AppleEqBandRow(
         ) {
             val w = size.width
             val h = size.height
-            val trackH = 13.dp.toPx()
+            val trackH = 10.dp.toPx()
             val trackTop = (h - trackH) / 2f
-            val handleW = (if (isDragging) 6.dp else 4.5.dp).toPx()
-            val handleH = (if (isDragging) 32.dp else 28.dp).toPx()
+            val handleW = (if (isDragging) 5.5.dp else 4.2.dp).toPx()
+            val handleH = (if (isDragging) 26.dp else 24.dp).toPx()
             val gap = 4.5.dp.toPx()
 
             val handleCenterX = (handleW / 2f) + animatedFrac * (w - handleW)
